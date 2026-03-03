@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RESTRUCT | Material Management v10.1</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        :root { --primary: #1e40af; --bg: #f8fafc; --success: #059669; --danger: #dc2626; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: #0f172a; overflow-x: hidden; }
+        .cyber-panel { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .input-cyber { background: #ffffff; border: 2px solid #cbd5e1; padding: 10px; color: #0f172a; width: 100%; outline: none; border-radius: 8px; font-size: 14px; }
+        .input-cyber:focus { border-color: var(--primary); background: #f0f7ff; }
+        .hidden { display: none !important; }
+        .locked { filter: grayscale(1) opacity(0.3); pointer-events: none; }
+        .btn-glow { background: var(--primary); color: white; font-weight: 700; border-radius: 8px; transition: 0.2s; }
+        .rec-sidebar { height: 60vh; overflow-y: auto; }
+        .tab-btn-active { border-bottom: 3px solid var(--primary); color: var(--primary); font-weight: 800; }
+        .status-valid { border-color: var(--success) !important; background: #ecfdf5; border-left-width: 8px; }
+        .status-invalid { border-color: var(--danger) !important; background: #fef2f2; border-left-width: 8px; }
+        @media print { .no-print { display: none !important; } .print-only { display: block !important; position: absolute; top: 0; left: 0; width: 100%; background: white !important; padding: 50px; text-align: center; } }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <div id="print-area" class="print-only">
+        <h1 style="font-size: 28px; font-weight: bold; border-bottom: 3px solid black; padding-bottom: 15px;">REBUILD HUB PASSPORT</h1>
+        <div id="print-qr" style="display: flex; justify-content: center; margin: 40px 0;"></div>
+        <div id="print-details" style="font-size: 18px; text-align: left; line-height: 1.8; max-width: 500px; margin: 0 auto;"></div>
+    </div>
+
+    <div id="login-screen" class="fixed inset-0 z-[2000] flex items-center justify-center bg-slate-100">
+        <div class="cyber-panel p-16 text-center max-w-lg w-full">
+            <h1 class="text-5xl font-extrabold text-blue-900 mb-2 tracking-tighter">RESTRUCT</h1>
+            <p class="text-xs tracking-[0.4em] text-slate-500 mb-2 uppercase font-bold">Neural Ledger OS v10.1</p>
+            <p class="text-[9px] text-blue-600 font-bold mb-10 tracking-widest italic uppercase">Standardized Structural Integrity Index</p>
+            <div id="g_id_onload" data-client_id="544073776365-p2uevkp47vfli0n7j97m5nah0scv5rf7.apps.googleusercontent.com" data-callback="handleSignIn"></div>
+            <div class="g_id_signin flex justify-center scale-110" data-type="standard"></div>
+        </div>
+    </div>
+
+    <div id="app" class="hidden no-print">
+        <nav class="border-b border-slate-200 p-5 flex justify-between items-center bg-white sticky top-0 z-[1000] shadow-sm">
+            <div class="text-xl font-extrabold text-blue-800">RESTRUCT <span id="role-tag" class="text-[10px] bg-slate-100 text-slate-500 px-2 py-1 rounded ml-3 uppercase font-black italic tracking-widest"></span></div>
+            <div class="flex items-center gap-5 text-sm font-bold uppercase">
+                <button id="nav-market" onclick="window.showSection('market')" class="hover:text-blue-600 transition">Market</button>
+                <button id="nav-recycler" onclick="window.showSection('recycler')" class="text-blue-700 bg-blue-50 px-3 py-1 rounded border border-blue-100">Recycler_Hub</button>
+                <button id="nav-assign" onclick="window.showSection('assign')" class="hidden text-orange-600">Permissions</button>
+                <button id="nav-service" onclick="window.showSection('service')" class="hidden text-emerald-600">Requests</button>
+                <button id="nav-emp" onclick="window.showSection('employee')" class="hidden text-indigo-600 font-black">Quality_Lab</button>
+                <button id="nav-admin" onclick="window.showSection('admin')" class="hidden text-amber-600">Approvals</button>
+                <button id="nav-boss" onclick="window.showSection('boss')" class="hidden text-red-600 font-black underline">Boss_Core</button>
+                <img id="user-pic" class="w-10 h-10 rounded-full border-2 border-blue-100 shadow-sm ml-4">
+            </div>
+        </nav>
+
+        <main class="p-8 max-w-7xl mx-auto">
+            
+            <section id="recycler-view" class="hidden space-y-8">
+                <div class="border-b border-slate-200 pb-4 flex justify-between items-center">
+                    <h2 class="text-3xl font-extrabold text-slate-900 uppercase tracking-tighter">Recycling Hub Control</h2>
+                    <div id="rec-tab-group" class="hidden flex gap-8">
+                        <button id="tab-buffer" onclick="window.switchRecTab('buffer')" class="pb-2 tab-btn-active uppercase text-xs tracking-widest">Buffer</button>
+                        <button id="tab-storage" onclick="window.switchRecTab('storage')" class="pb-2 uppercase text-xs tracking-widest opacity-50">Storage</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-12 gap-8">
+                    <div id="rec-left-sidebar" class="col-span-12 lg:col-span-4 space-y-4">
+                        <div id="buffer-view-section">
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Live Staging Buffer</p>
+                            <div id="rec-sidebar-list" class="cyber-panel p-4 rec-sidebar space-y-4 bg-slate-50"></div>
+                            <button id="publish-btn" onclick="window.publishToRecyclers()" class="w-full mt-4 bg-emerald-600 text-white py-4 rounded-lg font-bold uppercase shadow-lg">Commit Live Assignment</button>
+                        </div>
+                        <div id="storage-view-section" class="hidden">
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Long-term Storage Vault</p>
+                            <div id="rec-storage-list" class="cyber-panel p-4 rec-sidebar space-y-4 bg-indigo-50/30"></div>
+                        </div>
+                    </div>
+
+                    <div id="rec-main-content" class="col-span-12 lg:col-span-8 space-y-8">
+                        <div id="rec-entry-form" class="cyber-panel p-8 space-y-6">
+                            <p class="text-xs font-black text-blue-700 uppercase border-b pb-2 tracking-widest">Material Registry Terminal</p>
+                            <div class="grid grid-cols-2 gap-4">
+                                <input type="text" id="rec-p-owner" placeholder="Origin Owner" class="input-cyber">
+                                <input type="text" id="rec-p-addr" placeholder="Site Address" class="input-cyber">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <input type="text" id="rec-p-name" placeholder="Material Type" class="input-cyber">
+                                <input type="text" id="rec-p-qty" placeholder="Quantity/Volume" class="input-cyber">
+                            </div>
+                            <button onclick="window.runRecyclerEntry()" class="w-full btn-glow py-4 uppercase tracking-widest">Add to Working Buffer</button>
+                        </div>
+
+                        <div id="recycler-scan-zone" class="hidden cyber-panel p-8 space-y-6">
+                            <h3 class="text-lg font-black text-slate-800 text-center uppercase tracking-tighter">Verified Passport Scanner</h3>
+                            <label class="block border-2 border-dashed border-blue-200 rounded-2xl cursor-pointer hover:bg-blue-50 transition p-20 text-center">
+                                <p class="text-blue-600 font-black text-xl mb-1">UPLOAD PASSPORT PHOTO</p>
+                                <input type="file" accept="image/*" class="hidden" onchange="window.processFileForScan(this)">
+                            </label>
+                            <div id="scanned-result" class="hidden cyber-panel p-8"></div>
+                        </div>
+                    </div>
+
+                    <div id="rec-right-dashboard" class="hidden col-span-12 lg:col-span-4 space-y-4">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Assigned Inventory Feed</p>
+                        <div id="recycler-assigned-list" class="cyber-panel p-4 rec-sidebar space-y-4 bg-blue-50/20"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="assign-view" class="hidden space-y-8">
+                <h2 class="text-3xl font-bold text-orange-600 uppercase tracking-tighter">Network Authorizations</h2>
+                <div class="cyber-panel p-8 border-orange-200">
+                    <input type="text" id="reg-rec-email-assign" placeholder="Recycler Gmail" class="input-cyber mb-4">
+                    <button onclick="window.registerRecycler('reg-rec-email-assign')" class="bg-orange-600 text-white px-10 py-3 rounded-lg font-bold uppercase text-xs">Authorize Recycler Node</button>
+                </div>
+            </section>
+
+            <section id="market-view" class="space-y-10">
+                <h2 class="text-3xl font-extrabold text-slate-900 border-b pb-4 uppercase tracking-tighter">Verified Material Market</h2>
+                <div id="market-grid" class="grid grid-cols-1 md:grid-cols-4 gap-6"></div>
+            </section>
+
+            <section id="employee-view" class="hidden space-y-10">
+                <div class="cyber-panel p-10">
+                    <h2 class="text-2xl font-bold text-indigo-700 mb-8 border-b pb-4 uppercase tracking-tighter">Neural Integrity Lab</h2>
+                    <div class="mb-6"><p class="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-[0.3em]">Active Salvage Tickets</p>
+                    <div id="dispatch-queue" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div></div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 pt-8 border-t">
+                        <div class="space-y-6">
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">4-Quadrant Visual Telemetry</p>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="space-y-1"><p class="text-[8px] font-bold uppercase opacity-50">Front</p><input type="file" id="f-mat1" class="text-[10px] w-full"></div>
+                                <div class="space-y-1"><p class="text-[8px] font-bold uppercase opacity-50">Cross</p><input type="file" id="f-mat2" class="text-[10px] w-full"></div>
+                                <div class="space-y-1"><p class="text-[8px] font-bold uppercase opacity-50">Macro</p><input type="file" id="f-mat3" class="text-[10px] w-full"></div>
+                                <div class="space-y-1"><p class="text-[8px] font-bold uppercase opacity-50">Rear</p><input type="file" id="f-mat4" class="text-[10px] w-full"></div>
+                            </div>
+                            <input type="number" id="e-intensity" placeholder="GPR Signal Intensity" class="input-cyber">
+                            <input type="number" id="e-freq" placeholder="Acoustic Pulse Velocity" class="input-cyber">
+                            <button onclick="window.runNeuralScan()" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-lg uppercase tracking-widest shadow-lg">Execute Multi-Point AI Assessment</button>
+                        </div>
+                        <div id="submit-zone" class="locked space-y-4 bg-slate-50 p-8 rounded-xl border-2 border-dashed">
+                            <input type="text" id="p-name" placeholder="Official Material Name" class="input-cyber">
+                            <input type="number" id="p-price" placeholder="Price (Rs.)" class="input-cyber">
+                            <input type="text" id="emp-order-code" placeholder="Dispatch Ticket ID" class="input-cyber">
+                            <button onclick="window.finalSubmit()" class="w-full bg-emerald-600 text-white py-5 rounded-lg font-extrabold uppercase shadow-xl">Commit to Approval Node</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="admin-view" class="hidden space-y-8">
+                <div class="flex justify-between items-end border-b pb-4">
+                    <h2 class="text-3xl font-bold text-amber-600 uppercase tracking-tighter">Admin Console</h2>
+                    <button onclick="window.wipeTracking()" class="text-[10px] bg-red-600 text-white px-4 py-2 rounded font-black uppercase tracking-widest">Wipe Tracking Ledger</button>
+                </div>
+                <div class="cyber-panel p-6 bg-blue-50/50 mb-8">
+                    <h3 class="font-bold text-blue-800 text-xs mb-4 uppercase tracking-widest italic">Chain of Custody Status</h3>
+                    <div id="admin-track-list" class="space-y-2"></div>
+                </div>
+                <div id="admin-list" class="space-y-10"></div>
+            </section>
+
+            <section id="boss-view" class="hidden space-y-8">
+                <div class="cyber-panel p-12 border-red-200">
+                    <div class="flex justify-between items-start border-b pb-6 mb-8">
+                        <h2 class="text-4xl font-black text-slate-900 uppercase tracking-tighter italic text-red-600 underline">Boss_Core Terminal</h2>
+                        <button onclick="window.wipeTracking()" class="bg-red-600 text-white px-6 py-2 rounded font-black uppercase text-[10px]">Purge All Tracking</button>
+                    </div>
+                    <div class="mb-10"><p class="text-xs font-black text-slate-500 uppercase mb-4 tracking-widest">Enterprise Monitor</p>
+                    <div id="boss-dispatch-queue" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10"></div></div>
+                    <div class="cyber-panel p-6 bg-slate-50 mb-10 border-l-8 border-blue-600 shadow-inner">
+                        <h3 class="font-black text-slate-800 text-sm mb-4 uppercase tracking-widest">Live Delivery Telemetry</h3>
+                        <div id="boss-track-list" class="space-y-3"></div>
+                    </div>
+                    <div id="boss-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </section>
+
+            <section id="service-view" class="hidden max-w-2xl mx-auto">
+                <div class="cyber-panel p-12">
+                    <h2 class="text-2xl font-bold text-center border-b pb-4 mb-8 uppercase tracking-widest">Salvage Node Registration</h2>
+                    <div class="space-y-6">
+                        <input type="text" id="cust-name" placeholder="Full Site Owner Name" class="input-cyber">
+                        <div class="flex gap-2">
+                            <input type="text" id="cust-addr" placeholder="Specific Property Address" class="input-cyber flex-1">
+                            <button onclick="window.openGoogleMaps()" class="bg-slate-200 p-3 rounded-lg hover:bg-slate-300 transition" title="Find on Google Maps">📍</button>
+                        </div>
+                        <input type="text" id="cust-phone" placeholder="Active Phone Contact" class="input-cyber">
+                        <button onclick="window.submitServiceRequest()" class="w-full bg-blue-700 text-white py-5 rounded-lg font-extrabold uppercase shadow-xl hover:bg-blue-800 transition">Transmit Request Ticket</button>
+                    </div>
+                    <div id="req-confirm" class="hidden mt-10 p-8 bg-emerald-50 border-2 border-emerald-200 rounded-2xl text-center shadow-inner">
+                        <p class="text-[10px] font-bold uppercase mt-2 text-emerald-800">Ticket Reference: <span id="final-id" class="text-xl text-blue-900 font-black tracking-tighter"></span></p>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="v-modal" class="hidden fixed inset-0 z-[1500] flex items-center justify-center bg-slate-900/60 p-6 backdrop-blur-md no-print">
+        <div class="bg-white p-12 rounded-2xl max-w-3xl w-full shadow-2xl max-h-[90vh] overflow-y-auto border-t-8 border-blue-600">
+            <h2 id="m-name" class="text-3xl font-black text-slate-900 mb-6 border-b pb-4 uppercase tracking-tighter"></h2>
+            <div id="m-ai" class="text-sm leading-relaxed text-slate-600 bg-slate-50 p-8 rounded-xl border-l-8 border-blue-600 mb-10 italic"></div>
+            <div id="m-qrcode" class="flex justify-center mb-10 p-6 bg-white border-2 border-slate-100 rounded-2xl"></div>
+            <button onclick="window.closeModal()" class="w-full bg-slate-900 text-white py-5 rounded-xl font-black uppercase tracking-widest shadow-xl hover:bg-blue-900 transition">Terminate Session</button>
+        </div>
+    </div>
+
+    <div id="reader-hidden" class="hidden"></div>
+
+    <script type="importmap"> { "imports": { "@google/generative-ai": "https://esm.run/@google/generative-ai" } } </script>
+
+    <script type="module">
+        import { GoogleGenerativeAI } from "@google/generative-ai";
+
+        // Firebase Config (Restored v9.1 Logic)
+        const config = { apiKey: "AIzaSyBdCrpq1fe-clNY7jxZqq275mO6AkYZp_8", authDomain: "rebuildio.firebaseapp.com", projectId: "rebuildio", storageBucket: "rebuildio.firebasestorage.app", messagingSenderId: "544073776365", appId: "1:544073776365:web:e3abf1244ad1c0ba8ea0e4" };
+        firebase.initializeApp(config);
+        const db = firebase.firestore();
+        const genAI = new GoogleGenerativeAI("AIzaSyBdCrpq1fe-clNY7jxZqq275mO6AkYZp_8");
+        const aiModel = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+
+        window.state = { user: null, role: 'guest', authorizedRecyclers: [], buffer: [], urls: [], aiRes: null };
+        
+        window.handleSignIn = async (res) => {
+            const user = JSON.parse(atob(res.credential.split('.')[1]));
+            window.state.user = user;
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            document.getElementById('user-pic').src = user.picture;
+
+            const boss = "rgsugan574@gmail.com";
+            const admin = "yalinisaravanamoorthy@gmail.com";
+            const agents = ["25ad430@skcet.ac.in", "delfia0511@gmail.com"];
+            const recSnap = await db.collection("authorized_recyclers").get();
+            window.state.authorizedRecyclers = recSnap.docs.map(d => d.id);
+
+            if (user.email === boss) {
+                window.state.role = 'owner';
+                ['nav-market','nav-service','nav-emp','nav-admin','nav-boss','nav-assign','nav-recycler'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+                document.getElementById('role-tag').innerText = "System_Executive";
+                setupEmployeeUI();
+            } else if (user.email === admin) {
+                window.state.role = 'admin';
+                ['nav-market','nav-admin'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+                document.getElementById('role-tag').innerText = "Quality_Control_Admin";
+            } else if (agents.includes(user.email)) {
+                window.state.role = 'employee';
+                ['nav-market','nav-emp','nav-recycler'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+                document.getElementById('role-tag').innerText = "Field_Specialist";
+                setupEmployeeUI();
+            } else if (window.state.authorizedRecyclers.includes(user.email)) {
+                window.state.role = 'recycler';
+                ['nav-market','nav-recycler'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+                document.getElementById('role-tag').innerText = "Certified_Recycler";
+                setupRecyclerUI();
+            } else {
+                window.state.role = 'guest';
+                ['nav-market','nav-service'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+                document.getElementById('role-tag').innerText = "Guest_Client";
+            }
+            startSync();
+        };
+
+        function setupEmployeeUI() {
+            document.getElementById('rec-tab-group').classList.remove('hidden');
+            document.getElementById('rec-entry-form').classList.remove('hidden');
+        }
+
+        function setupRecyclerUI() {
+            document.getElementById('rec-left-sidebar').classList.add('hidden');
+            document.getElementById('rec-entry-form').classList.add('hidden');
+            document.getElementById('recycler-scan-zone').classList.remove('hidden');
+            document.getElementById('rec-right-dashboard').classList.remove('hidden');
+        }
+
+        window.runRecyclerEntry = () => {
+            const data = {
+                owner: document.getElementById('rec-p-owner').value,
+                addr: document.getElementById('rec-p-addr').value,
+                material: document.getElementById('rec-p-name').value,
+                qty: document.getElementById('rec-p-qty').value,
+                employee: window.state.user.email,
+                timestamp: Date.now(),
+                dateStr: new Date().toLocaleDateString(),
+                signature: "REBUILD_VERIFIED_DATA_v9",
+                status: "STAGING"
+            };
+            if(!data.owner || !data.material) return alert("Missing data.");
+            window.state.buffer.push(data);
+            renderBuffer();
+            ['rec-p-owner','rec-p-addr','rec-p-name','rec-p-qty'].forEach(id => document.getElementById(id).value = "");
+        };
+
+        function renderBuffer() {
+            const container = document.getElementById('rec-sidebar-list');
+            container.innerHTML = window.state.buffer.map((r, idx) => `
+                <div class="p-4 bg-white border border-slate-200 rounded-lg shadow-sm">
+                    <p class="font-bold text-[13px] uppercase">${r.material} (${r.qty})</p>
+                    <input type="text" id="live-assign-${idx}" placeholder="Assign Recycler Gmail" class="w-full border p-1 text-[10px] mt-2 rounded">
+                    <div class="flex gap-2 mt-4">
+                        <button onclick="window.prepPrint(${idx}, 'buffer')" class="flex-1 bg-blue-50 text-blue-700 py-1 text-[9px] font-black uppercase rounded">Print_QR</button>
+                        <button onclick="window.moveToStorage(${idx})" class="flex-1 bg-amber-50 text-amber-700 py-1 text-[9px] font-black uppercase rounded">Storage</button>
+                        <button onclick="window.removeFromBuffer(${idx})" class="bg-red-50 text-red-600 px-2 border border-red-100 rounded text-[9px]">X</button>
+                    </div>
+                </div>`).join('') || `<p class="text-center py-10 text-slate-400 italic text-[10px]">Buffer Empty</p>`;
+        }
+
+        window.moveToStorage = async (idx) => {
+            const item = window.state.buffer[idx];
+            item.status = "IN_STORAGE";
+            await db.collection("storage_hub").add(item);
+            window.state.buffer.splice(idx, 1);
+            renderBuffer();
+        };
+
+        window.prepPrint = (idx, source) => {
+            const id = source === 'buffer' ? `live-assign-${idx}` : `stor-assign-${idx}`;
+            const targetRec = document.getElementById(id).value.toLowerCase().trim();
+            if(!targetRec) return alert("Assign Recycler first.");
+            const item = source === 'buffer' ? window.state.buffer[idx] : window.state.storageItems[idx];
+            window.printMaterialQR(encodeURIComponent(JSON.stringify({...item, assignedTo: targetRec})));
+        };
+
+        window.publishToRecyclers = async () => {
+            const batch = db.batch();
+            window.state.buffer.forEach((item, idx) => {
+                const assignedEmail = document.getElementById(`live-assign-${idx}`).value.toLowerCase().trim();
+                const ref = db.collection("recycler_hub").doc();
+                batch.set(ref, { ...item, assignedTo: assignedEmail, status: "ASSIGNED" });
+            });
+            await batch.commit();
+            window.state.buffer = []; renderBuffer();
+            alert("Materials Transmitted.");
+        };
+
+        window.assignFromStorage = async (idx) => {
+            const assignedEmail = document.getElementById(`stor-assign-${idx}`).value.toLowerCase().trim();
+            if(!assignedEmail) return alert("Missing data.");
+            const item = window.state.storageItems[idx];
+            await db.collection("recycler_hub").add({...item, assignedTo: assignedEmail, status: "ASSIGNED"});
+            await db.collection("storage_hub").doc(item.id).delete();
+        };
+
+        const fileScanner = new Html5Qrcode("reader-hidden");
+        window.processFileForScan = async (input) => {
+            try {
+                const text = await fileScanner.scanFile(input.files[0], true);
+                const data = JSON.parse(decodeURIComponent(text));
+                if (data.signature === "REBUILD_VERIFIED_DATA_v9") {
+                    const snap = await db.collection("recycler_hub").where("timestamp", "==", data.timestamp).get();
+                    if (!snap.empty) {
+                        await snap.docs[0].ref.update({ status: "RECEIVED" });
+                        renderStatus("VALID", data);
+                    }
+                } else { renderStatus("INVALID", "SECURITY DENIED"); }
+            } catch (err) { renderStatus("INVALID", "SCAN ERROR"); }
+        };
+
+        function renderStatus(status, payload) {
+            const resArea = document.getElementById('scanned-result');
+            resArea.classList.remove('hidden');
+            if (status === "VALID") {
+                resArea.className = "cyber-panel p-8 status-valid block space-y-4 shadow-xl";
+                resArea.innerHTML = `<h4 class="text-emerald-800 font-black tracking-widest uppercase">Verified: RECEIVED</h4><div class="text-[11px] font-bold uppercase"><p>Material: ${payload.material}</p><p>Origin: ${payload.owner}</p></div><button onclick="location.reload()" class="w-full bg-emerald-600 text-white py-2 rounded text-xs font-black mt-4">Reset Node</button>`;
+            } else {
+                resArea.className = "cyber-panel p-8 status-invalid block";
+                resArea.innerHTML = `<h4 class="text-red-700 font-black tracking-widest uppercase">Validation: DENIED</h4>`;
+            }
+        }
+
+        window.runNeuralScan = async () => {
+            const btn = document.getElementById('scan-btn');
+            const files = [document.getElementById('f-mat1').files[0], document.getElementById('f-mat2').files[0], document.getElementById('f-mat3').files[0], document.getElementById('f-mat4').files[0]].filter(f => f);
+            if(files.length < 4) return alert("4 visuals required for neural baseline.");
+            btn.innerText = "UPLOADING QUADRANT DATA..."; btn.disabled = true;
+            try {
+                window.state.urls = await Promise.all(files.map(async f => {
+                    const fd = new FormData(); fd.append("image", f);
+                    const r = await fetch("https://api.imgbb.com/1/upload?key=65ecd1ed21e05f7e4076ac0ed2f3c0eb", {method:"POST", body:fd});
+                    const d = await r.json(); return d.data.url;
+                }));
+                const gpr = parseFloat(document.getElementById('e-intensity').value || 0);
+                const sound = parseFloat(document.getElementById('e-freq').value || 0);
+                const score = (gpr * sound) / 4000;
+                const ai = await aiModel.generateContent(`Structural Forensic Review. GPR: ${gpr}, Pulse: ${sound}. Visuals: ${window.state.urls.join(",")}. Detail reusability grade.`);
+                window.state.aiRes = { confidence: score, text: ai.response.text(), status: score > 0.65 ? "PASS" : "FAIL" };
+                if(score > 0.65) document.getElementById('submit-zone').classList.remove('locked');
+                else alert("NEURAL REJECTION");
+            } catch(e) { alert(e.message); }
+            btn.innerText = "Execute Multi-Point AI Assessment"; btn.disabled = false;
+        };
+
+        window.finalSubmit = async () => {
+            await db.collection("pending").add({
+                name: document.getElementById('p-name').value.toUpperCase(),
+                price: parseFloat(document.getElementById('p-price').value),
+                images: window.state.urls, ai: window.state.aiRes, 
+                agent: window.state.user.email, timestamp: Date.now()
+            });
+            alert("Committed."); location.reload();
+        };
+
+        function startSync() {
+            db.collection("parts").onSnapshot(s => renderMarket(s.docs.map(d => ({id: d.id, ...d.data()}))));
+            db.collection("pending").onSnapshot(s => renderAdmin(s.docs.map(d => ({id: d.id, ...d.data()}))));
+            db.collection("requests").onSnapshot(s => renderDispatch(s.docs.map(d => ({id: d.id, ...d.data()}))));
+            db.collection("recycler_hub").orderBy("timestamp", "desc").onSnapshot(s => {
+                const data = s.docs.map(d => ({id: d.id, ...d.data()}));
+                if (window.state.user && document.getElementById('recycler-assigned-list')) {
+                    const myItems = data.filter(r => r.assignedTo === window.state.user.email);
+                    document.getElementById('recycler-assigned-list').innerHTML = myItems.map(r => `
+                        <div class="p-3 border rounded-lg bg-white shadow-sm border-l-4 ${r.status === 'RECEIVED' ? 'border-emerald-500' : 'border-orange-500'}">
+                            <p class="text-[11px] font-black uppercase">${r.material}</p>
+                            <p class="text-[8px] font-black mt-1 uppercase ${r.status === 'RECEIVED' ? 'text-emerald-600' : 'text-orange-600'}">${r.status}</p>
+                        </div>`).join('');
+                }
+                const trackHtml = data.map(r => `<div class="text-[10px] flex justify-between p-2 border-b bg-white rounded shadow-sm"><span><strong>${r.material}</strong> → ${r.assignedTo}</span><span class="font-black uppercase text-[9px] ${r.status === 'RECEIVED' ? 'text-emerald-600' : 'text-orange-600'}">${r.status}</span></div>`).join('');
+                if (document.getElementById('admin-track-list')) document.getElementById('admin-track-list').innerHTML = trackHtml;
+                if (document.getElementById('boss-track-list')) document.getElementById('boss-track-list').innerHTML = trackHtml;
+            });
+            db.collection("storage_hub").onSnapshot(s => {
+                window.state.storageItems = s.docs.map(d => ({id: d.id, ...d.data()}));
+                if (document.getElementById('rec-storage-list')) {
+                    document.getElementById('rec-storage-list').innerHTML = window.state.storageItems.map((r, idx) => `
+                        <div class="p-4 bg-white border border-indigo-100 rounded-lg shadow-sm">
+                            <p class="font-black text-[11px] uppercase text-indigo-900">${r.material}</p>
+                            <input type="text" id="stor-assign-${idx}" placeholder="Assign Recycler Gmail" class="w-full border p-1 text-[10px] mt-2 rounded">
+                            <div class="flex gap-2 mt-4"><button onclick="window.assignFromStorage(${idx})" class="flex-1 bg-emerald-50 text-emerald-700 py-1 text-[9px] font-black uppercase rounded">Assign</button>
+                            <button onclick="window.prepPrint(${idx}, 'storage')" class="bg-indigo-50 text-indigo-700 px-3 py-1 text-[9px] font-black rounded">Print</button></div>
+                        </div>`).join('') || `<p class="text-center py-10 text-[10px] italic">Vault Empty</p>`;
+                }
+            });
+        }
+
+        function renderMarket(data) {
+            document.getElementById('market-grid').innerHTML = data.map(p => `
+                <div class="cyber-panel overflow-hidden border-blue-50">
+                    <img src="${p.images ? p.images[0] : ''}" class="h-44 w-full object-cover bg-slate-100">
+                    <div class="p-5"><h3 class="font-black text-[11px] uppercase mb-2 truncate">${p.name}</h3>
+                    <span class="text-blue-700 font-extrabold text-sm">Rs. ${p.price}</span>
+                    <button onclick="window.openMarketModal('${p.id}')" class="w-full mt-4 bg-slate-100 py-1 rounded text-[9px] font-black uppercase">Technical Info</button></div>
+                </div>`).join('');
+        }
+
+        function renderAdmin(data) {
+            document.getElementById('admin-list').innerHTML = data.map(p => `
+                <div class="cyber-panel p-10 border-l-8 border-amber-400">
+                    <h3 class="text-xl font-black uppercase text-slate-800">${p.name}</h3>
+                    <div class="grid grid-cols-4 gap-2 mt-4">${p.images.map(url => `<img src="${url}" class="h-20 w-full object-cover rounded shadow-sm">`).join('')}</div>
+                    <button onclick="window.approvePart('${p.id}')" class="w-full bg-emerald-600 text-white py-4 rounded-xl font-black mt-6 shadow-lg uppercase">Verify & List</button>
+                </div>`).join('');
+        }
+
+        window.renderDispatch = (data) => {
+            const items = data.filter(r => r.status === "OPEN").map(r => `
+                <div class="bg-blue-50 border border-blue-100 p-6 rounded-xl shadow-sm">
+                    <p class="text-blue-900 font-black uppercase text-[10px] mb-2 truncate">${r.address}</p>
+                    <div class="flex justify-between items-center"><button onclick="document.getElementById('emp-order-code').value='${r.orderID}'" class="text-[9px] font-black underline uppercase text-blue-600">Copy ID</button>
+                    ${window.state.role === 'owner' ? `<button onclick="db.collection('requests').doc('${r.id}').delete()" class="text-red-500 font-black text-[9px]">Purge</button>` : ''}</div>
+                </div>`).join('');
+            if(document.getElementById('dispatch-queue')) document.getElementById('dispatch-queue').innerHTML = items;
+            if(document.getElementById('boss-dispatch-queue')) document.getElementById('boss-dispatch-queue').innerHTML = items;
+        };
+
+        window.openGoogleMaps = () => {
+            const addr = document.getElementById('cust-addr').value;
+            const url = addr ? `https://www.google.com/maps/search/${encodeURIComponent(addr)}` : `https://www.google.com/maps`;
+            window.open(url, '_blank');
+        };
+
+        window.printMaterialQR = (dataStr) => {
+            const qrDiv = document.getElementById('print-qr'); qrDiv.innerHTML = "";
+            new QRCode(qrDiv, { text: dataStr, width: 280, height: 280 });
+            const data = JSON.parse(decodeURIComponent(dataStr));
+            document.getElementById('print-details').innerHTML = `<p><strong>ID:</strong> ${data.timestamp}</p><p><strong>TYPE:</strong> ${data.material}</p><p><strong>DEST:</strong> ${data.assignedTo}</p><hr style="margin:20px 0; border:1px solid black;"> <p>REBUILD Verification v10.1</p>`;
+            window.print();
+        };
+
+        window.registerRecycler = async (id) => {
+            const email = document.getElementById(id).value.toLowerCase().trim();
+            await db.collection("authorized_recyclers").doc(email).set({ timestamp: Date.now() });
+            alert("AUTHORIZED");
+        };
+
+        window.submitServiceRequest = async () => {
+            const id = "RB-" + Math.floor(10000 + Math.random()*90000);
+            await db.collection("requests").add({ orderID: id, address: document.getElementById('cust-addr').value, status: "OPEN" });
+            document.getElementById('final-id').innerText = id;
+            document.getElementById('req-confirm').classList.remove('hidden');
+        };
+
+        window.switchRecTab = (tab) => {
+            document.getElementById('tab-buffer').classList.toggle('tab-btn-active', tab === 'buffer');
+            document.getElementById('tab-storage').classList.toggle('tab-btn-active', tab === 'storage');
+            document.getElementById('buffer-view-section').classList.toggle('hidden', tab === 'storage');
+            document.getElementById('storage-view-section').classList.toggle('hidden', tab === 'buffer');
+        };
+
+        window.wipeTracking = async () => {
+            if(confirm("Purge tracking?")) {
+                const snap = await db.collection("recycler_hub").get();
+                const batch = db.batch(); snap.forEach(d => batch.delete(d.ref));
+                await batch.commit(); alert("Wiped.");
+            }
+        };
+
+        window.openMarketModal = (id) => {
+            db.collection("parts").doc(id).get().then(doc => {
+                const p = doc.data();
+                document.getElementById('m-name').innerText = p.name;
+                document.getElementById('m-ai').innerText = p.ai ? p.ai.text : "Verified forensics.";
+                document.getElementById('m-qrcode').innerHTML = "";
+                new QRCode(document.getElementById('m-qrcode'), { text: id, width: 180, height: 180 });
+                document.getElementById('v-modal').classList.remove('hidden');
+            });
+        };
+        
+        window.showSection = (id) => {
+            ['market','service','employee','admin','boss','recycler','assign'].forEach(s => {
+                const el = document.getElementById(s+'-view');
+                if(el) el.classList.add('hidden');
+            });
+            document.getElementById(id + '-view').classList.remove('hidden');
+        };
+        window.closeModal = () => document.getElementById('v-modal').classList.add('hidden');
+        window.removeFromBuffer = (idx) => { window.state.buffer.splice(idx, 1); renderBuffer(); };
+    </script>
+</body>
+</html>
